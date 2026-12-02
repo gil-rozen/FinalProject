@@ -36,7 +36,7 @@ class ResearchAgent(BaseAgent):
         state.app_archetype = self._detect_archetype(combined_text)
         self.log(state, f"Identified target: '{state.game_name}' (Archetype: {state.app_archetype}).")
 
-        raw_wiki = WikipediaTool.fetch_game_context(state.game_name)
+        raw_wiki = WikipediaTool.fetch_game_context(state.game_name,state.user_prompt)
         state.raw_wiki_content = raw_wiki[:1200]
 
         if state.app_archetype == "WIDGET_GRID":

@@ -5,12 +5,17 @@ class WikipediaTool:
     HEADERS = {"User-Agent": "AutonomousGameHarness/1.0 (Local AI Research Agent)"}
 
     @classmethod
-    def fetch_game_context(cls, query: str) -> str:
-        # Search specifically for video game, arcade, or classic board game articles
+    def fetch_game_context(cls, query: str, app_archetype: str = "WIDGET_GRID") -> str:
+        # Search specifically for video game, arcade, or classic board game articles or a software application
+        if app_archetype == "CANVAS_ARCADE":
+            search_query = f"{query} game"
+        else:
+            search_query = f"{query} software application"
+
         search_params = {
             "action": "query",
             "list": "search",
-            "srsearch": f"{query} video game arcade game",
+            "srsearch": search_query,
             "format": "json",
             "srlimit": 5
         }

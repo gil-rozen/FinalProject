@@ -43,7 +43,7 @@ class HarnessGUI:
             insertbackground="#cdd6f4", relief=tk.FLAT
         )
         self.prompt_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=8, ipady=5)
-        self.prompt_entry.insert(0, "Create a playable Snake game with score tracking")
+        self.prompt_entry.insert(0, "Create a playable Pong game with score tracking for 2 players")
 
         self.run_btn = ttk.Button(top_frame, text="Run Autonomous Agents", command=self.start_pipeline)
         self.run_btn.pack(side=tk.LEFT, padx=5)
