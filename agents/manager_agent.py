@@ -3,6 +3,8 @@ import re
 from typing import Callable, List, Dict, Tuple
 from config import MAX_REPAIR_ITERATIONS
 from state import HarnessState
+# [TRACE] error categorization helper for the run_end summary
+from state import classify_error
 from llm_client import OllamaClient
 from agents.base_agent import BaseAgent
 from agents.research_agent import ResearchAgent
@@ -414,12 +416,21 @@ class ManagerAgent(BaseAgent):
 
     def execute_workflow(self, user_prompt: str) -> HarnessState:
         state = HarnessState(user_prompt=user_prompt)
+        # [TRACE] route every LLM call of this run (shared client used by all sub-agents) into the trace
+        self.llm.trace_callback = state.record_llm_call
+        # [TRACE] exception info for the run_end summary
+        exception_message = None
+        exception_stage = None
         self.log(state, f"Initialized workflow for request: '{user_prompt}'")
 
         try:
+            # [TRACE] stage marker
+            state.current_stage = "research"
             # Step 1: Research & classify UI archetype
             self.researcher.run(state)
 
+            # [TRACE] stage marker
+            state.current_stage = "planning"
             # Step 2: Initialize Base Scaffold & Dynamically Decompose into Sub-Tasks
             self.log(state, f"Initializing {state.app_archetype} base scaffold and dynamically planning sub-tasks for '{state.game_name}'...")
             safe_title = state.game_name.replace('"', "").replace("'", "")
@@ -442,7 +453,17 @@ class ManagerAgent(BaseAgent):
                 f"Dynamically decomposed '{state.game_name}' into {len(state.subtasks)} sub-tasks.",
                 "SUCCESS"
             )
+            # [TRACE] structured plan summary
+            state.record_event(
+                "plan",
+                game_name=state.game_name,
+                app_archetype=state.app_archetype,
+                subtask_count=len(state.subtasks),
+                subtask_methods=[t["target_method"] for t in state.subtasks],
+            )
 
+            # [TRACE] stage marker
+            state.current_stage = "microtask"
             # Step 3: Execute each dynamically planned sub-task with incremental Syntax Agent validation
             max_microtask_retries = 3
             for idx, subtask in enumerate(state.subtasks, start=1):
@@ -456,6 +477,8 @@ class ManagerAgent(BaseAgent):
                 retry_count = 0
                 while not is_valid and retry_count < max_microtask_retries:
                     retry_count += 1
+                    # [TRACE] count micro-task retries
+                    state.subtask_retries += 1
                     self.log(
                         state,
                         f"Retrying {subtask['title']} (Sub-Task Retry {retry_count}/{max_microtask_retries})...",
@@ -471,6 +494,17 @@ class ManagerAgent(BaseAgent):
                     is_valid, err_msg = self.syntax_checker.validate_microtask(state, candidate_code, target_method)
 
                 state.current_code = candidate_code
+                # [TRACE] per-sub-task outcome (committed even if still invalid)
+                if not is_valid:
+                    state.microtask_failures += 1
+                state.record_event(
+                    "subtask_result",
+                    subtask_index=idx,
+                    target_method=target_method,
+                    passed=is_valid,
+                    retries=retry_count,
+                    code_lines=len(state.current_code.splitlines()),
+                )
                 self.log(
                     state,
                     f"Committed {subtask['title']} (Code size: {len(state.current_code.splitlines())} lines).",
@@ -485,6 +519,8 @@ class ManagerAgent(BaseAgent):
 
             # Step 4: Full AST -> Interactive Sandbox -> Targeted Method Repair Loop
             while True:
+                # [TRACE] stage marker
+                state.current_stage = "full_ast"
                 self.syntax_checker.run(state)
                 if not state.syntax_valid:
                     if state.iteration >= MAX_REPAIR_ITERATIONS:
@@ -495,9 +531,13 @@ class ManagerAgent(BaseAgent):
                         f"Allocating Targeted Method Repair to Coder Agent for static issue (Attempt {state.iteration}/{MAX_REPAIR_ITERATIONS})...",
                         "WARNING"
                     )
+                    # [TRACE] stage marker
+                    state.current_stage = "repair"
                     self.coder.run_repair(state)
                     continue
 
+                # [TRACE] stage marker
+                state.current_stage = "sandbox"
                 self.executor.run(state)
                 if not state.execution_success:
                     if state.iteration >= MAX_REPAIR_ITERATIONS:
@@ -508,6 +548,8 @@ class ManagerAgent(BaseAgent):
                         f"Allocating Targeted Method Repair to Coder Agent for runtime issue (Attempt {state.iteration}/{MAX_REPAIR_ITERATIONS})...",
                         "WARNING"
                     )
+                    # [TRACE] stage marker
+                    state.current_stage = "repair"
                     self.coder.run_repair(state)
                     continue
 
@@ -530,6 +572,56 @@ class ManagerAgent(BaseAgent):
                 )
 
         except Exception as e:
+            # [TRACE] remember where the exception happened
+            exception_message = str(e)
+            exception_stage = state.current_stage
             self.log(state, f"Critical Orchestration Failure: {str(e)}", "ERROR")
+
+        finally:
+            # [TRACE] final structured summary of the run (the main record for the analyzer)
+            if state.is_complete:
+                failure_stage = "none"
+            elif exception_message is not None:
+                failure_stage = "exception"
+            elif not state.syntax_valid:
+                failure_stage = "full_ast"
+            else:
+                failure_stage = "sandbox"
+            last_err = None
+            if not state.is_complete:
+                last_err = exception_message or (state.syntax_error if not state.syntax_valid else state.runtime_error)
+            state.current_stage = "done"
+            state.record_event(
+                "run_end",
+                model=self.llm.model,
+                user_prompt=state.user_prompt,
+                game_name=state.game_name,
+                app_archetype=state.app_archetype,
+                is_complete=state.is_complete,
+                syntax_valid=state.syntax_valid,
+                execution_success=state.execution_success,
+                first_shot_success=bool(
+                    state.is_complete and state.iteration == 0
+                    and state.subtask_retries == 0 and state.microtask_failures == 0
+                ),
+                subtask_count=len(state.subtasks),
+                subtask_retries=state.subtask_retries,
+                microtask_failures=state.microtask_failures,
+                repair_iterations=state.iteration,
+                max_repair_iterations=MAX_REPAIR_ITERATIONS,
+                llm_calls=state.llm_calls,
+                llm_failed_attempts=state.llm_failed_attempts,
+                prompt_tokens=state.prompt_tokens,
+                completion_tokens=state.completion_tokens,
+                total_tokens=state.prompt_tokens + state.completion_tokens,
+                llm_duration_sec=state.llm_duration_sec,
+                duration_sec=state.elapsed(),
+                failure_stage=failure_stage,
+                exception_stage=exception_stage,
+                final_error_category="none" if state.is_complete else classify_error(last_err),
+                final_code_lines=len(state.current_code.splitlines()),
+            )
+            # [TRACE] detach callback so later calls on this client don't write into a finished trace
+            self.llm.trace_callback = None
 
         return state

@@ -2,6 +2,8 @@ from typing import Tuple, Optional
 from agents.base_agent import BaseAgent
 from state import HarnessState
 from tools.ast_validator import ASTValidator
+# [TRACE] error categorization helper for verification events
+from state import classify_error
 
 
 class SyntaxAgent(BaseAgent):
@@ -16,6 +18,15 @@ class SyntaxAgent(BaseAgent):
             target_method=target_method,
             game_name=state.game_name,
             archetype=state.app_archetype
+        )
+        # [TRACE] structured result of incremental (micro-task) AST validation
+        state.record_event(
+            "verification",
+            check="microtask_ast",
+            target_method=target_method,
+            subtask_index=state.current_subtask_index,
+            passed=is_valid,
+            error_category="none" if is_valid else classify_error(error_msg),
         )
         if is_valid:
             self.log(state, f"Incremental AST validation passed for micro-task `{target_method}`.", "SUCCESS")
@@ -32,6 +43,15 @@ class SyntaxAgent(BaseAgent):
         )
         state.syntax_valid = is_valid
         state.syntax_error = error_msg
+
+        # [TRACE] structured result of full AST validation
+        state.record_event(
+            "verification",
+            check="full_ast",
+            repair_iteration=state.iteration,
+            passed=is_valid,
+            error_category="none" if is_valid else classify_error(error_msg),
+        )
 
         if is_valid:
             self.log(state, "AST Verification passed: Valid syntax, complete methods, and safe imports.", "SUCCESS")

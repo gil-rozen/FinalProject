@@ -1,0 +1,102 @@
+================================================================================================
+AUTONOMOUS GAME HARNESS - 5-TASK TRACE & GAME COMPLETENESS REPORT
+================================================================================================
+Run Timestamp      : 2026-12-09T10:56:53
+Model (Outsourced) : qwen2.5-coder:3b
+Artifacts Folder   : C:\Users\Ori\PycharmProjects\FinalProject\benchmark_artifacts
+Mode               : INITIAL BASELINE ESTABLISHED (All baseline ratios = 1.000x)
+
+------------------------------------------------------------------------------------------------
+1. OVERALL HARNESS SCORECARD (Baseline = 1.000x)
+------------------------------------------------------------------------------------------------
+Metric                             |     Baseline |      Current | Normalized vs. 1.000x       
+------------------------------------------------------------------------------------------------
+Avg Game Completeness (%)          |        51.4% |        51.4% | 1.000x (baseline) (+0.0%)
+Harness Verified Complete (%)      |        40.0% |        40.0% | 1.000x (baseline) (+0.0%)
+Syntax Pass Rate (%)               |       100.0% |       100.0% | -
+Sandbox Pass Rate (%)              |        40.0% |        40.0% | -
+First-Shot Success Rate (%)        |        20.0% |        20.0% | -
+Total Wall Duration (sec)          |       316.3s |       316.3s | 1.000x (baseline)
+Total Tokens Used                  |        78207 |        78207 | 1.000x (baseline)
+Total LLM Calls                    |           61 |           61 | 1.000x (baseline)
+Total Retries + Repairs            |           16 |           16 | 1.000x (baseline)
+Token-Limit Truncations            |            6 |            6 | -
+
+------------------------------------------------------------------------------------------------
+2. PER-TASK SUMMARY
+------------------------------------------------------------------------------------------------
+Task                   | Verified   |  Game % |  Base % |   Delta | Calls | Retries |  Tokens |    Time
+------------------------------------------------------------------------------------------------
+Pong (2 Players)       | YES        |   62.5% |   62.5% |   +0.0% |    11 |       0 |   16325 |   53.4s
+Calculator             | YES        |  100.0% |  100.0% |   +0.0% |    10 |       1 |   10526 |   43.6s
+Hangman                | NO(sandbox) |   37.5% |   37.5% |   +0.0% |    14 |       5 |   16970 |   63.4s
+Simon (Without Noise)  | NO(sandbox) |   28.6% |   28.6% |   +0.0% |    14 |       5 |   17974 |   85.9s
+Breakout               | NO(sandbox) |   28.6% |   28.6% |   +0.0% |    12 |       5 |   16412 |   70.0s
+
+------------------------------------------------------------------------------------------------
+3. DETAILED PER-TASK CHECKS & TRACE DIAGNOSTICS
+------------------------------------------------------------------------------------------------
+[1/5] Pong (2 Players)  --  Game Completeness: 62.5% (5/8 checks)
+      Archetype: CANVAS_ARCADE | Sub-tasks: 7 ['setup_game', 'handle_key', 'move_paddles', 'update_ball', 'update_score', 'reset_game', 'update_game'] | Subtask Retries: 0 | Repairs: 0 | Code Lines: 145 | Token Limit Hits: 2
+      Artifacts: C:\Users\Ori\PycharmProjects\FinalProject\benchmark_artifacts\pong\candidate_game.py | C:\Users\Ori\PycharmProjects\FinalProject\benchmark_artifacts\pong\traces.jsonl
+        [PASS] syntax_and_boot                      - Booted with 3 canvas shapes (600x400)
+        [PASS] entities_rendered                    - left_paddle=1, right_paddle=2, ball=3
+        [FAIL] player1_controls                     - up=True, down=True, clamp_top=False, clamp_bot=False
+        [FAIL] player2_controls                     - up=True, down=True, clamp_top=False, clamp_bot=False
+        [PASS] ball_movement_and_bounce             - moved=True (161 pos), vertical_bounce=True
+        [PASS] paddle_deflection                    - dx_init=-3.0, reversed=True
+        [FAIL] two_player_scoring_and_reset         - right=False(clean=False), left=False(clean=False), reset=True
+        [PASS] no_runtime_errors_on_loop            - 40 frames + key inputs with 0 errors
+
+[2/5] Calculator  --  Game Completeness: 100.0% (7/7 checks)
+      Archetype: WIDGET_GRID | Sub-tasks: 5 ['setup_ui', 'on_button_click', 'update_display', 'handle_reset', 'evaluate_expression'] | Subtask Retries: 0 | Repairs: 1 | Code Lines: 109 | Token Limit Hits: 1
+      Trace Validation Errors: {'runtime_exception': 1}
+      Artifacts: C:\Users\Ori\PycharmProjects\FinalProject\benchmark_artifacts\calculator\candidate_game.py | C:\Users\Ori\PycharmProjects\FinalProject\benchmark_artifacts\calculator\traces.jsonl
+        [PASS] syntax_and_boot                      - Booted with 16 buttons, display=True
+        [PASS] keypad_layout                        - digits=True, ops=True, eq=True, clear=True, dot=False
+        [PASS] digit_entry_display                  - 42=>'42', 3.5=>'N/A'
+        [PASS] addition_and_subtraction             - 7+5=>'12', 9-4=>'5', 3-8=>'-5'
+        [PASS] multiplication_and_division          - 6*7=>'42', 8/2=>'4.0', 5/2=>'2.5'
+        [PASS] chained_or_clear_state               - post_clear1='', 4+1=>'5', mid_clear_3*3=>'9'
+        [PASS] edge_cases_and_zero_division         - recovered_2+6=>'8', cb_errors=0
+
+[3/5] Hangman  --  Game Completeness: 37.5% (3/8 checks)
+      Archetype: WIDGET_GRID | Sub-tasks: 5 ['setup_ui', 'on_button_click', 'update_display', 'check_winner', 'reset_game'] | Subtask Retries: 0 | Repairs: 5 | Code Lines: 105 | Token Limit Hits: 0
+      Trace Validation Errors: {'runtime_exception': 6}
+      Artifacts: C:\Users\Ori\PycharmProjects\FinalProject\benchmark_artifacts\hangman\candidate_game.py | C:\Users\Ori\PycharmProjects\FinalProject\benchmark_artifacts\hangman\traces.jsonl
+        [PASS] syntax_and_boot                      - controls=True (btns=25, cv=0), secret_selected=True
+        [PASS] masked_word_and_controls             - mask_visible=True, letter_buttons=0, controls_ready=True
+        [FAIL] correct_guess_reveals_letter         - Guessed 'E' (expected 2 slots, revealed 0)
+        [FAIL] wrong_guess_tracks_penalty           - Guessed wrong 'Z': counters_changed=False, canvas_changed=False, ui_changed=False
+        [PASS] duplicate_guess_no_double_penalty    - Repeated 'Z'/'E': counters_unchanged=True, canvas_unchanged=True
+        [FAIL] invalid_input_handled                - cb_errors=4, counters_stable=True
+        [FAIL] win_condition                        - game_over=False, underscores_left=14
+        [FAIL] loss_and_reset                       - Exception: 'NoneType' object has no attribute 'config'
+
+[4/5] Simon (Without Noise)  --  Game Completeness: 28.6% (2/7 checks)
+      Archetype: WIDGET_GRID | Sub-tasks: 5 ['setup_ui', 'on_button_click', 'update_display', 'reset_game', 'check_winner'] | Subtask Retries: 0 | Repairs: 5 | Code Lines: 118 | Token Limit Hits: 1
+      Trace Validation Errors: {'runtime_exception': 6}
+      Artifacts: C:\Users\Ori\PycharmProjects\FinalProject\benchmark_artifacts\simon\candidate_game.py | C:\Users\Ori\PycharmProjects\FinalProject\benchmark_artifacts\simon\traces.jsonl
+        [PASS] syntax_boot_and_silent               - Clean boot, zero audio/bell usage
+        [FAIL] four_color_pads                      - color_buttons=16 (distinct=1), canvas_pads=0 (distinct_fills=0)
+        [FAIL] sequence_generation                  - seq_attr='sequence', initial_len=0
+        [PASS] visual_playback_and_turn_gating      - timers_scheduled=0, stuck_locks=[], cb_errors=0
+        [FAIL] correct_input_advances_round         - No initial sequence to replay
+        [FAIL] wrong_input_triggers_gameover        - Sequence empty before wrong-input check
+        [FAIL] reset_functionality                  - Exception: 'NoneType' object has no attribute 'config'
+
+[5/5] Breakout  --  Game Completeness: 28.6% (2/7 checks)
+      Archetype: CANVAS_ARCADE | Sub-tasks: 3 ['setup_game', 'handle_key', 'update_game'] | Subtask Retries: 0 | Repairs: 5 | Code Lines: 140 | Token Limit Hits: 2
+      Trace Validation Errors: {'runtime_exception': 6}
+      Artifacts: C:\Users\Ori\PycharmProjects\FinalProject\benchmark_artifacts\breakout\candidate_game.py | C:\Users\Ori\PycharmProjects\FinalProject\benchmark_artifacts\breakout\traces.jsonl
+        [PASS] syntax_and_boot                      - Booted with 52 canvas shapes, loop=True
+        [PASS] paddle_ball_and_bricks_rendered      - paddle=1, ball=2, bricks=50
+        [FAIL] paddle_controls                      - left=False, right=False, clamp_L=False, clamp_R=False
+        [FAIL] ball_movement_and_wall_bounce        - moved=False, L=False, R=False, Top=False
+        [FAIL] brick_collision_and_scoring          - removed=False, score_updated=False, ball_alive=True
+        [FAIL] bottom_out_and_reset                 - handled_out=False, reset_ok=True (bricks=250)
+        [FAIL] no_runtime_errors_on_loop            - Callback errors: ["AttributeError: '_CanvasItemId' object has no attribute 'x1'", "AttributeError: '_CanvasItemId' object has no attribute 'x1'"]
+
+------------------------------------------------------------------------------------------------
+AGGREGATE TRACE ERROR TAXONOMY: {'runtime_exception': 19}
+================================================================================================

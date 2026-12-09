@@ -1,0 +1,502 @@
+{
+  "timestamp": "2026-12-09T10:47:37",
+  "model": "qwen2.5-coder:3b",
+  "summary": {
+    "task_count": 5,
+    "avg_game_completeness_pct": 64.98,
+    "verified_complete_rate_pct": 100.0,
+    "syntax_pass_rate_pct": 100.0,
+    "sandbox_pass_rate_pct": 100.0,
+    "first_shot_rate_pct": 20.0,
+    "total_duration_sec": 463.624,
+    "avg_duration_sec": 92.725,
+    "total_llm_duration_sec": 441.975,
+    "total_tokens": 62014,
+    "avg_tokens_per_task": 12402.8,
+    "total_llm_calls": 53,
+    "avg_llm_calls_per_task": 10.6,
+    "total_retries_and_repairs": 12,
+    "total_token_limit_hits": 9,
+    "error_categories": {
+      "incomplete_method": 8,
+      "runtime_exception": 13
+    }
+  },
+  "tasks": [
+    {
+      "id": "pong",
+      "name": "Pong (2 Players)",
+      "prompt": "Create a playable Pong game with score tracking for 2 players",
+      "trace": {
+        "event_count": 76,
+        "model": "qwen2.5-coder:3b",
+        "game_name": "Pong Game",
+        "app_archetype": "CANVAS_ARCADE",
+        "is_complete": true,
+        "syntax_valid": true,
+        "execution_success": true,
+        "first_shot_success": true,
+        "subtask_count": 3,
+        "subtask_methods": [
+          "setup_game",
+          "handle_key",
+          "update_game"
+        ],
+        "subtask_retries": 0,
+        "microtask_failures": 0,
+        "repair_iterations": 0,
+        "total_retries_and_repairs": 0,
+        "llm_calls": 7,
+        "llm_failed_attempts": 0,
+        "prompt_tokens": 6056,
+        "completion_tokens": 1557,
+        "total_tokens": 7613,
+        "token_limit_hits": 5,
+        "llm_duration_sec": 169.528,
+        "duration_sec": 172.801,
+        "failure_stage": "none",
+        "final_error_category": "none",
+        "final_code_lines": 135,
+        "error_categories": {},
+        "stage_llm_seconds": {
+          "research": 162.273,
+          "planning": 35.21,
+          "microtask": 99.003
+        },
+        "stage_tokens": {
+          "research": 1656,
+          "planning": 2432,
+          "microtask": 11504
+        }
+      },
+      "evaluation": {
+        "completeness_pct": 37.5,
+        "passed_checks": 3,
+        "total_checks": 8,
+        "checks": [
+          {
+            "name": "syntax_and_boot",
+            "passed": true,
+            "detail": "Booted with 3 canvas shapes (600x400)"
+          },
+          {
+            "name": "entities_rendered",
+            "passed": true,
+            "detail": "left_paddle=1, right_paddle=2, ball=3"
+          },
+          {
+            "name": "player1_controls",
+            "passed": false,
+            "detail": "up=True, down=True, clamp_top=False, clamp_bot=False"
+          },
+          {
+            "name": "player2_controls",
+            "passed": false,
+            "detail": "up=True, down=True, clamp_top=False, clamp_bot=False"
+          },
+          {
+            "name": "ball_movement_and_bounce",
+            "passed": false,
+            "detail": "moved=False (1 pos), vertical_bounce=False"
+          },
+          {
+            "name": "paddle_deflection",
+            "passed": false,
+            "detail": "Ball has zero horizontal velocity"
+          },
+          {
+            "name": "two_player_scoring_and_reset",
+            "passed": false,
+            "detail": "right=False(clean=False), left=False(clean=False), reset=False"
+          },
+          {
+            "name": "no_runtime_errors_on_loop",
+            "passed": true,
+            "detail": "40 frames + key inputs with 0 errors"
+          }
+        ]
+      }
+    },
+    {
+      "id": "calculator",
+      "name": "Calculator",
+      "prompt": "Create a working desktop Calculator application",
+      "trace": {
+        "event_count": 113,
+        "model": "qwen2.5-coder:3b",
+        "game_name": "Calculator",
+        "app_archetype": "WIDGET_GRID",
+        "is_complete": true,
+        "syntax_valid": true,
+        "execution_success": true,
+        "first_shot_success": false,
+        "subtask_count": 4,
+        "subtask_methods": [
+          "setup_ui",
+          "on_button_click",
+          "reset_calculator",
+          "update_display"
+        ],
+        "subtask_retries": 3,
+        "microtask_failures": 1,
+        "repair_iterations": 0,
+        "total_retries_and_repairs": 3,
+        "llm_calls": 11,
+        "llm_failed_attempts": 0,
+        "prompt_tokens": 11340,
+        "completion_tokens": 1123,
+        "total_tokens": 12463,
+        "token_limit_hits": 2,
+        "llm_duration_sec": 73.751,
+        "duration_sec": 76.723,
+        "failure_stage": "none",
+        "final_error_category": "none",
+        "final_code_lines": 90,
+        "error_categories": {
+          "incomplete_method": 8
+        },
+        "stage_llm_seconds": {
+          "research": 32.542,
+          "planning": 19.264,
+          "microtask": 72.265
+        },
+        "stage_tokens": {
+          "research": 1461,
+          "planning": 2006,
+          "microtask": 21543
+        }
+      },
+      "evaluation": {
+        "completeness_pct": 57.1,
+        "passed_checks": 4,
+        "total_checks": 7,
+        "checks": [
+          {
+            "name": "syntax_and_boot",
+            "passed": true,
+            "detail": "Booted with 16 buttons, display=True"
+          },
+          {
+            "name": "keypad_layout",
+            "passed": false,
+            "detail": "digits=True, ops=True, eq=True, clear=False, dot=True"
+          },
+          {
+            "name": "digit_entry_display",
+            "passed": true,
+            "detail": "42=>'42', 3.5=>'3.5'"
+          },
+          {
+            "name": "addition_and_subtraction",
+            "passed": true,
+            "detail": "7+5=>'12', 9-4=>'5', 3-8=>'-5'"
+          },
+          {
+            "name": "multiplication_and_division",
+            "passed": true,
+            "detail": "6*7=>'42', 8/2=>'4.0', 5/2=>'2.5'"
+          },
+          {
+            "name": "chained_or_clear_state",
+            "passed": false,
+            "detail": "post_clear1='13C', 4+1=>'13C4+1', mid_clear_3*3=>'13C4+19+9C3*3'"
+          },
+          {
+            "name": "edge_cases_and_zero_division",
+            "passed": false,
+            "detail": "recovered_2+6=>'8', cb_errors=1"
+          }
+        ]
+      }
+    },
+    {
+      "id": "hangman",
+      "name": "Hangman",
+      "prompt": "Create a playable Hangman word guessing game",
+      "trace": {
+        "event_count": 115,
+        "model": "qwen2.5-coder:3b",
+        "game_name": "Hangman",
+        "app_archetype": "WIDGET_GRID",
+        "is_complete": true,
+        "syntax_valid": true,
+        "execution_success": true,
+        "first_shot_success": false,
+        "subtask_count": 6,
+        "subtask_methods": [
+          "setup_ui",
+          "on_button_click",
+          "update_display",
+          "check_winner",
+          "check_loss",
+          "reset_game"
+        ],
+        "subtask_retries": 0,
+        "microtask_failures": 0,
+        "repair_iterations": 1,
+        "total_retries_and_repairs": 1,
+        "llm_calls": 11,
+        "llm_failed_attempts": 0,
+        "prompt_tokens": 11259,
+        "completion_tokens": 1601,
+        "total_tokens": 12860,
+        "token_limit_hits": 0,
+        "llm_duration_sec": 83.168,
+        "duration_sec": 86.671,
+        "failure_stage": "none",
+        "final_error_category": "none",
+        "final_code_lines": 109,
+        "error_categories": {
+          "runtime_exception": 5
+        },
+        "stage_llm_seconds": {
+          "repair": 51.759,
+          "research": 20.234,
+          "planning": 16.376,
+          "microtask": 40.393
+        },
+        "stage_tokens": {
+          "repair": 7705,
+          "research": 810,
+          "planning": 1088,
+          "microtask": 9704
+        }
+      },
+      "evaluation": {
+        "completeness_pct": 87.5,
+        "passed_checks": 7,
+        "total_checks": 8,
+        "checks": [
+          {
+            "name": "syntax_and_boot",
+            "passed": true,
+            "detail": "controls=True (btns=9, cv=0), secret_selected=True"
+          },
+          {
+            "name": "masked_word_and_controls",
+            "passed": true,
+            "detail": "mask_visible=True, letter_buttons=9, controls_ready=True"
+          },
+          {
+            "name": "correct_guess_reveals_letter",
+            "passed": false,
+            "detail": "Guessed 'E' (expected 2 slots, revealed 0)"
+          },
+          {
+            "name": "wrong_guess_tracks_penalty",
+            "passed": true,
+            "detail": "Guessed wrong 'Z': counters_changed=True, canvas_changed=False, ui_changed=False"
+          },
+          {
+            "name": "duplicate_guess_no_double_penalty",
+            "passed": true,
+            "detail": "Repeated 'Z'/'E': counters_unchanged=True, canvas_unchanged=True"
+          },
+          {
+            "name": "invalid_input_handled",
+            "passed": true,
+            "detail": "cb_errors=0, counters_stable=False"
+          },
+          {
+            "name": "win_condition",
+            "passed": true,
+            "detail": "game_over=True, underscores_left=0"
+          },
+          {
+            "name": "loss_and_reset",
+            "passed": true,
+            "detail": "lost_detected=True, reset_worked=True"
+          }
+        ]
+      }
+    },
+    {
+      "id": "simon",
+      "name": "Simon (Without Noise)",
+      "prompt": "Create a playable Simon memory game without sound or noise",
+      "trace": {
+        "event_count": 87,
+        "model": "qwen2.5-coder:3b",
+        "game_name": "Simon Game",
+        "app_archetype": "WIDGET_GRID",
+        "is_complete": true,
+        "syntax_valid": true,
+        "execution_success": true,
+        "first_shot_success": false,
+        "subtask_count": 5,
+        "subtask_methods": [
+          "setup_ui",
+          "on_button_click",
+          "start_game",
+          "next_round",
+          "update_display"
+        ],
+        "subtask_retries": 0,
+        "microtask_failures": 0,
+        "repair_iterations": 3,
+        "total_retries_and_repairs": 3,
+        "llm_calls": 12,
+        "llm_failed_attempts": 0,
+        "prompt_tokens": 12399,
+        "completion_tokens": 2157,
+        "total_tokens": 14556,
+        "token_limit_hits": 1,
+        "llm_duration_sec": 58.026,
+        "duration_sec": 62.941,
+        "failure_stage": "none",
+        "final_error_category": "none",
+        "final_code_lines": 122,
+        "error_categories": {
+          "runtime_exception": 3
+        },
+        "stage_llm_seconds": {
+          "research": 6.198,
+          "planning": 7.631,
+          "microtask": 24.003,
+          "repair": 20.194
+        },
+        "stage_tokens": {
+          "research": 833,
+          "planning": 1087,
+          "microtask": 7840,
+          "repair": 4796
+        }
+      },
+      "evaluation": {
+        "completeness_pct": 71.4,
+        "passed_checks": 5,
+        "total_checks": 7,
+        "checks": [
+          {
+            "name": "syntax_boot_and_silent",
+            "passed": true,
+            "detail": "Clean boot, zero audio/bell usage"
+          },
+          {
+            "name": "four_color_pads",
+            "passed": true,
+            "detail": "color_buttons=16 (distinct=4), canvas_pads=0 (distinct_fills=0)"
+          },
+          {
+            "name": "sequence_generation",
+            "passed": true,
+            "detail": "seq_attr='current_sequence', initial_len=9"
+          },
+          {
+            "name": "visual_playback_and_turn_gating",
+            "passed": true,
+            "detail": "timers_scheduled=9, stuck_locks=[], cb_errors=0"
+          },
+          {
+            "name": "correct_input_advances_round",
+            "passed": true,
+            "detail": "seq_len 9->68, score 0->0"
+          },
+          {
+            "name": "wrong_input_triggers_gameover",
+            "passed": false,
+            "detail": "sent='green' vs expected='red', game_over=False"
+          },
+          {
+            "name": "reset_functionality",
+            "passed": false,
+            "detail": "game_over_cleared=True, seq_len=6, cb_errors=0"
+          }
+        ]
+      }
+    },
+    {
+      "id": "breakout",
+      "name": "Breakout",
+      "prompt": "Create a playable Breakout brick-breaker game with score tracking",
+      "trace": {
+        "event_count": 93,
+        "model": "qwen2.5-coder:3b",
+        "game_name": "Breakout",
+        "app_archetype": "CANVAS_ARCADE",
+        "is_complete": true,
+        "syntax_valid": true,
+        "execution_success": true,
+        "first_shot_success": false,
+        "subtask_count": 3,
+        "subtask_methods": [
+          "setup_game",
+          "handle_key",
+          "update_game"
+        ],
+        "subtask_retries": 0,
+        "microtask_failures": 0,
+        "repair_iterations": 5,
+        "total_retries_and_repairs": 5,
+        "llm_calls": 12,
+        "llm_failed_attempts": 0,
+        "prompt_tokens": 12616,
+        "completion_tokens": 1906,
+        "total_tokens": 14522,
+        "token_limit_hits": 1,
+        "llm_duration_sec": 57.502,
+        "duration_sec": 64.488,
+        "failure_stage": "none",
+        "final_error_category": "none",
+        "final_code_lines": 122,
+        "error_categories": {
+          "runtime_exception": 5
+        },
+        "stage_llm_seconds": {
+          "research": 6.408,
+          "planning": 6.865,
+          "microtask": 24.666,
+          "repair": 19.563
+        },
+        "stage_tokens": {
+          "research": 891,
+          "planning": 1091,
+          "microtask": 5345,
+          "repair": 7195
+        }
+      },
+      "evaluation": {
+        "completeness_pct": 71.4,
+        "passed_checks": 5,
+        "total_checks": 7,
+        "checks": [
+          {
+            "name": "syntax_and_boot",
+            "passed": true,
+            "detail": "Booted with 63 canvas shapes, loop=True"
+          },
+          {
+            "name": "paddle_ball_and_bricks_rendered",
+            "passed": true,
+            "detail": "paddle=1, ball=2, bricks=54"
+          },
+          {
+            "name": "paddle_controls",
+            "passed": true,
+            "detail": "left=True, right=True, clamp_L=True, clamp_R=True"
+          },
+          {
+            "name": "ball_movement_and_wall_bounce",
+            "passed": false,
+            "detail": "moved=False, L=False, R=False, Top=False"
+          },
+          {
+            "name": "brick_collision_and_scoring",
+            "passed": true,
+            "detail": "removed=True, score_updated=True, ball_alive=True"
+          },
+          {
+            "name": "bottom_out_and_reset",
+            "passed": false,
+            "detail": "handled_out=False, reset_ok=True (bricks=257)"
+          },
+          {
+            "name": "no_runtime_errors_on_loop",
+            "passed": true,
+            "detail": "40 frames + paddle input with 0 errors"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -10,6 +10,16 @@ class OllamaClient:
     def __init__(self, base_url: str = OLLAMA_BASE_URL, model: str = OLLAMA_MODEL):
         self.api_url = f"{base_url}/api/chat"
         self.model = model
+        # [TRACE] optional callback(dict) invoked after every model attempt (set by ManagerAgent)
+        self.trace_callback = None
+
+    # [TRACE] safely forward a call record to the trace callback (never breaks the harness)
+    def _emit_trace(self, record: dict):
+        if self.trace_callback:
+            try:
+                self.trace_callback(record)
+            except Exception:
+                pass
 
     def chat(
         self,
@@ -35,13 +45,39 @@ class OllamaClient:
 
         last_error = None
         for attempt in range(max_retries):
+            # [TRACE] start timing this model attempt
+            call_start = time.perf_counter()
             try:
                 response = requests.post(self.api_url, json=payload, timeout=600)
                 response.raise_for_status()
                 data = response.json()
-                return data.get("message", {}).get("content", "").strip()
+                content = data.get("message", {}).get("content", "").strip()
+                # [TRACE] record successful call: latency + Ollama token counts
+                self._emit_trace({
+                    "model": self.model,
+                    "attempt": attempt + 1,
+                    "success": True,
+                    "duration_sec": round(time.perf_counter() - call_start, 3),
+                    "prompt_tokens": data.get("prompt_eval_count", 0),
+                    "completion_tokens": data.get("eval_count", 0),
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                    "hit_token_limit": data.get("done_reason") == "length",
+                    "response_chars": len(content),
+                })
+                return content
             except requests.exceptions.RequestException as e:
                 last_error = e
+                # [TRACE] record failed call attempt
+                self._emit_trace({
+                    "model": self.model,
+                    "attempt": attempt + 1,
+                    "success": False,
+                    "duration_sec": round(time.perf_counter() - call_start, 3),
+                    "max_tokens": max_tokens,
+                    "temperature": temperature,
+                    "error": str(e),
+                })
                 time.sleep(2)
 
         raise RuntimeError(f"Failed to communicate with local Ollama instance ({self.model} at {self.api_url}): {last_error}")
