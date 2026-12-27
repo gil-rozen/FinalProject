@@ -1,0 +1,610 @@
+{
+  "latest_run": {
+    "timestamp": "2026-12-09T10:56:53",
+    "model": "qwen2.5-coder:3b",
+    "summary": {
+      "task_count": 5,
+      "avg_game_completeness_pct": 51.44,
+      "verified_complete_rate_pct": 40.0,
+      "syntax_pass_rate_pct": 100.0,
+      "sandbox_pass_rate_pct": 40.0,
+      "first_shot_rate_pct": 20.0,
+      "total_duration_sec": 316.344,
+      "avg_duration_sec": 63.269,
+      "total_llm_duration_sec": 296.222,
+      "total_tokens": 78207,
+      "avg_tokens_per_task": 15641.4,
+      "total_llm_calls": 61,
+      "avg_llm_calls_per_task": 12.2,
+      "total_retries_and_repairs": 16,
+      "total_token_limit_hits": 6,
+      "error_categories": {
+        "runtime_exception": 19
+      }
+    },
+    "tasks": [
+      {
+        "id": "pong",
+        "name": "Pong (2 Players)",
+        "prompt": "Create a playable Pong game with score tracking for 2 players",
+        "trace": {
+          "event_count": 71,
+          "model": "qwen2.5-coder:3b",
+          "game_name": "Pong Game",
+          "app_archetype": "CANVAS_ARCADE",
+          "is_complete": true,
+          "syntax_valid": true,
+          "execution_success": true,
+          "first_shot_success": true,
+          "subtask_count": 7,
+          "subtask_methods": [
+            "setup_game",
+            "handle_key",
+            "move_paddles",
+            "update_ball",
+            "update_score",
+            "reset_game",
+            "update_game"
+          ],
+          "subtask_retries": 0,
+          "microtask_failures": 0,
+          "repair_iterations": 0,
+          "total_retries_and_repairs": 0,
+          "llm_calls": 11,
+          "llm_failed_attempts": 0,
+          "prompt_tokens": 14532,
+          "completion_tokens": 1793,
+          "total_tokens": 16325,
+          "token_limit_hits": 2,
+          "llm_duration_sec": 50.497,
+          "duration_sec": 53.443,
+          "failure_stage": "none",
+          "final_error_category": "none",
+          "final_code_lines": 145,
+          "error_categories": {},
+          "stage_llm_seconds": {
+            "research": 4.752,
+            "planning": 8.936,
+            "microtask": 36.809
+          },
+          "stage_tokens": {
+            "research": 828,
+            "planning": 1216,
+            "microtask": 14281
+          }
+        },
+        "evaluation": {
+          "completeness_pct": 62.5,
+          "passed_checks": 5,
+          "total_checks": 8,
+          "checks": [
+            {
+              "name": "syntax_and_boot",
+              "passed": true,
+              "detail": "Booted with 3 canvas shapes (600x400)"
+            },
+            {
+              "name": "entities_rendered",
+              "passed": true,
+              "detail": "left_paddle=1, right_paddle=2, ball=3"
+            },
+            {
+              "name": "player1_controls",
+              "passed": false,
+              "detail": "up=True, down=True, clamp_top=False, clamp_bot=False"
+            },
+            {
+              "name": "player2_controls",
+              "passed": false,
+              "detail": "up=True, down=True, clamp_top=False, clamp_bot=False"
+            },
+            {
+              "name": "ball_movement_and_bounce",
+              "passed": true,
+              "detail": "moved=True (161 pos), vertical_bounce=True"
+            },
+            {
+              "name": "paddle_deflection",
+              "passed": true,
+              "detail": "dx_init=-3.0, reversed=True"
+            },
+            {
+              "name": "two_player_scoring_and_reset",
+              "passed": false,
+              "detail": "right=False(clean=False), left=False(clean=False), reset=True"
+            },
+            {
+              "name": "no_runtime_errors_on_loop",
+              "passed": true,
+              "detail": "40 frames + key inputs with 0 errors"
+            }
+          ]
+        },
+        "artifacts": {
+          "task_dir": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\pong",
+          "code_path": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\pong\\candidate_game.py",
+          "trace_path": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\pong\\traces.jsonl"
+        }
+      },
+      {
+        "id": "calculator",
+        "name": "Calculator",
+        "prompt": "Create a working desktop Calculator application",
+        "trace": {
+          "event_count": 67,
+          "model": "qwen2.5-coder:3b",
+          "game_name": "Calculator",
+          "app_archetype": "WIDGET_GRID",
+          "is_complete": true,
+          "syntax_valid": true,
+          "execution_success": true,
+          "first_shot_success": false,
+          "subtask_count": 5,
+          "subtask_methods": [
+            "setup_ui",
+            "on_button_click",
+            "update_display",
+            "handle_reset",
+            "evaluate_expression"
+          ],
+          "subtask_retries": 0,
+          "microtask_failures": 0,
+          "repair_iterations": 1,
+          "total_retries_and_repairs": 1,
+          "llm_calls": 10,
+          "llm_failed_attempts": 0,
+          "prompt_tokens": 9091,
+          "completion_tokens": 1435,
+          "total_tokens": 10526,
+          "token_limit_hits": 1,
+          "llm_duration_sec": 39.846,
+          "duration_sec": 43.638,
+          "failure_stage": "none",
+          "final_error_category": "none",
+          "final_code_lines": 109,
+          "error_categories": {
+            "runtime_exception": 1
+          },
+          "stage_llm_seconds": {
+            "research": 5.976,
+            "planning": 7.365,
+            "microtask": 20.63,
+            "repair": 5.875
+          },
+          "stage_tokens": {
+            "research": 823,
+            "planning": 1011,
+            "microtask": 7467,
+            "repair": 1225
+          }
+        },
+        "evaluation": {
+          "completeness_pct": 100.0,
+          "passed_checks": 7,
+          "total_checks": 7,
+          "checks": [
+            {
+              "name": "syntax_and_boot",
+              "passed": true,
+              "detail": "Booted with 16 buttons, display=True"
+            },
+            {
+              "name": "keypad_layout",
+              "passed": true,
+              "detail": "digits=True, ops=True, eq=True, clear=True, dot=False"
+            },
+            {
+              "name": "digit_entry_display",
+              "passed": true,
+              "detail": "42=>'42', 3.5=>'N/A'"
+            },
+            {
+              "name": "addition_and_subtraction",
+              "passed": true,
+              "detail": "7+5=>'12', 9-4=>'5', 3-8=>'-5'"
+            },
+            {
+              "name": "multiplication_and_division",
+              "passed": true,
+              "detail": "6*7=>'42', 8/2=>'4.0', 5/2=>'2.5'"
+            },
+            {
+              "name": "chained_or_clear_state",
+              "passed": true,
+              "detail": "post_clear1='', 4+1=>'5', mid_clear_3*3=>'9'"
+            },
+            {
+              "name": "edge_cases_and_zero_division",
+              "passed": true,
+              "detail": "recovered_2+6=>'8', cb_errors=0"
+            }
+          ]
+        },
+        "artifacts": {
+          "task_dir": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\calculator",
+          "code_path": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\calculator\\candidate_game.py",
+          "trace_path": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\calculator\\traces.jsonl"
+        }
+      },
+      {
+        "id": "hangman",
+        "name": "Hangman",
+        "prompt": "Create a playable Hangman word guessing game",
+        "trace": {
+          "event_count": 107,
+          "model": "qwen2.5-coder:3b",
+          "game_name": "Hangman",
+          "app_archetype": "WIDGET_GRID",
+          "is_complete": false,
+          "syntax_valid": true,
+          "execution_success": false,
+          "first_shot_success": false,
+          "subtask_count": 5,
+          "subtask_methods": [
+            "setup_ui",
+            "on_button_click",
+            "update_display",
+            "check_winner",
+            "reset_game"
+          ],
+          "subtask_retries": 0,
+          "microtask_failures": 0,
+          "repair_iterations": 5,
+          "total_retries_and_repairs": 5,
+          "llm_calls": 14,
+          "llm_failed_attempts": 0,
+          "prompt_tokens": 14753,
+          "completion_tokens": 2217,
+          "total_tokens": 16970,
+          "token_limit_hits": 0,
+          "llm_duration_sec": 59.302,
+          "duration_sec": 63.44,
+          "failure_stage": "sandbox",
+          "final_error_category": "runtime_exception",
+          "final_code_lines": 105,
+          "error_categories": {
+            "runtime_exception": 6
+          },
+          "stage_llm_seconds": {
+            "research": 5.084,
+            "planning": 8.104,
+            "microtask": 22.102,
+            "repair": 24.012
+          },
+          "stage_tokens": {
+            "research": 806,
+            "planning": 1082,
+            "microtask": 7921,
+            "repair": 7161
+          }
+        },
+        "evaluation": {
+          "completeness_pct": 37.5,
+          "passed_checks": 3,
+          "total_checks": 8,
+          "checks": [
+            {
+              "name": "syntax_and_boot",
+              "passed": true,
+              "detail": "controls=True (btns=25, cv=0), secret_selected=True"
+            },
+            {
+              "name": "masked_word_and_controls",
+              "passed": true,
+              "detail": "mask_visible=True, letter_buttons=0, controls_ready=True"
+            },
+            {
+              "name": "correct_guess_reveals_letter",
+              "passed": false,
+              "detail": "Guessed 'E' (expected 2 slots, revealed 0)"
+            },
+            {
+              "name": "wrong_guess_tracks_penalty",
+              "passed": false,
+              "detail": "Guessed wrong 'Z': counters_changed=False, canvas_changed=False, ui_changed=False"
+            },
+            {
+              "name": "duplicate_guess_no_double_penalty",
+              "passed": true,
+              "detail": "Repeated 'Z'/'E': counters_unchanged=True, canvas_unchanged=True"
+            },
+            {
+              "name": "invalid_input_handled",
+              "passed": false,
+              "detail": "cb_errors=4, counters_stable=True"
+            },
+            {
+              "name": "win_condition",
+              "passed": false,
+              "detail": "game_over=False, underscores_left=14"
+            },
+            {
+              "name": "loss_and_reset",
+              "passed": false,
+              "detail": "Exception: 'NoneType' object has no attribute 'config'"
+            }
+          ]
+        },
+        "artifacts": {
+          "task_dir": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\hangman",
+          "code_path": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\hangman\\candidate_game.py",
+          "trace_path": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\hangman\\traces.jsonl"
+        }
+      },
+      {
+        "id": "simon",
+        "name": "Simon (Without Noise)",
+        "prompt": "Create a playable Simon memory game without sound or noise",
+        "trace": {
+          "event_count": 107,
+          "model": "qwen2.5-coder:3b",
+          "game_name": "Simon Game",
+          "app_archetype": "WIDGET_GRID",
+          "is_complete": false,
+          "syntax_valid": true,
+          "execution_success": false,
+          "first_shot_success": false,
+          "subtask_count": 5,
+          "subtask_methods": [
+            "setup_ui",
+            "on_button_click",
+            "update_display",
+            "reset_game",
+            "check_winner"
+          ],
+          "subtask_retries": 0,
+          "microtask_failures": 0,
+          "repair_iterations": 5,
+          "total_retries_and_repairs": 5,
+          "llm_calls": 14,
+          "llm_failed_attempts": 0,
+          "prompt_tokens": 14869,
+          "completion_tokens": 3105,
+          "total_tokens": 17974,
+          "token_limit_hits": 1,
+          "llm_duration_sec": 81.491,
+          "duration_sec": 85.857,
+          "failure_stage": "sandbox",
+          "final_error_category": "runtime_exception",
+          "final_code_lines": 118,
+          "error_categories": {
+            "runtime_exception": 6
+          },
+          "stage_llm_seconds": {
+            "research": 4.708,
+            "planning": 7.174,
+            "microtask": 23.085,
+            "repair": 46.524
+          },
+          "stage_tokens": {
+            "research": 748,
+            "planning": 1037,
+            "microtask": 7418,
+            "repair": 8771
+          }
+        },
+        "evaluation": {
+          "completeness_pct": 28.6,
+          "passed_checks": 2,
+          "total_checks": 7,
+          "checks": [
+            {
+              "name": "syntax_boot_and_silent",
+              "passed": true,
+              "detail": "Clean boot, zero audio/bell usage"
+            },
+            {
+              "name": "four_color_pads",
+              "passed": false,
+              "detail": "color_buttons=16 (distinct=1), canvas_pads=0 (distinct_fills=0)"
+            },
+            {
+              "name": "sequence_generation",
+              "passed": false,
+              "detail": "seq_attr='sequence', initial_len=0"
+            },
+            {
+              "name": "visual_playback_and_turn_gating",
+              "passed": true,
+              "detail": "timers_scheduled=0, stuck_locks=[], cb_errors=0"
+            },
+            {
+              "name": "correct_input_advances_round",
+              "passed": false,
+              "detail": "No initial sequence to replay"
+            },
+            {
+              "name": "wrong_input_triggers_gameover",
+              "passed": false,
+              "detail": "Sequence empty before wrong-input check"
+            },
+            {
+              "name": "reset_functionality",
+              "passed": false,
+              "detail": "Exception: 'NoneType' object has no attribute 'config'"
+            }
+          ]
+        },
+        "artifacts": {
+          "task_dir": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\simon",
+          "code_path": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\simon\\candidate_game.py",
+          "trace_path": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\simon\\traces.jsonl"
+        }
+      },
+      {
+        "id": "breakout",
+        "name": "Breakout",
+        "prompt": "Create a playable Breakout brick-breaker game with score tracking",
+        "trace": {
+          "event_count": 93,
+          "model": "qwen2.5-coder:3b",
+          "game_name": "Breakout",
+          "app_archetype": "CANVAS_ARCADE",
+          "is_complete": false,
+          "syntax_valid": true,
+          "execution_success": false,
+          "first_shot_success": false,
+          "subtask_count": 3,
+          "subtask_methods": [
+            "setup_game",
+            "handle_key",
+            "update_game"
+          ],
+          "subtask_retries": 0,
+          "microtask_failures": 0,
+          "repair_iterations": 5,
+          "total_retries_and_repairs": 5,
+          "llm_calls": 12,
+          "llm_failed_attempts": 0,
+          "prompt_tokens": 13885,
+          "completion_tokens": 2527,
+          "total_tokens": 16412,
+          "token_limit_hits": 2,
+          "llm_duration_sec": 65.086,
+          "duration_sec": 69.966,
+          "failure_stage": "sandbox",
+          "final_error_category": "runtime_exception",
+          "final_code_lines": 140,
+          "error_categories": {
+            "runtime_exception": 6
+          },
+          "stage_llm_seconds": {
+            "research": 4.876,
+            "planning": 9.299,
+            "microtask": 27.559,
+            "repair": 23.352
+          },
+          "stage_tokens": {
+            "research": 891,
+            "planning": 1214,
+            "microtask": 5967,
+            "repair": 8340
+          }
+        },
+        "evaluation": {
+          "completeness_pct": 28.6,
+          "passed_checks": 2,
+          "total_checks": 7,
+          "checks": [
+            {
+              "name": "syntax_and_boot",
+              "passed": true,
+              "detail": "Booted with 52 canvas shapes, loop=True"
+            },
+            {
+              "name": "paddle_ball_and_bricks_rendered",
+              "passed": true,
+              "detail": "paddle=1, ball=2, bricks=50"
+            },
+            {
+              "name": "paddle_controls",
+              "passed": false,
+              "detail": "left=False, right=False, clamp_L=False, clamp_R=False"
+            },
+            {
+              "name": "ball_movement_and_wall_bounce",
+              "passed": false,
+              "detail": "moved=False, L=False, R=False, Top=False"
+            },
+            {
+              "name": "brick_collision_and_scoring",
+              "passed": false,
+              "detail": "removed=False, score_updated=False, ball_alive=True"
+            },
+            {
+              "name": "bottom_out_and_reset",
+              "passed": false,
+              "detail": "handled_out=False, reset_ok=True (bricks=250)"
+            },
+            {
+              "name": "no_runtime_errors_on_loop",
+              "passed": false,
+              "detail": "Callback errors: [\"AttributeError: '_CanvasItemId' object has no attribute 'x1'\", \"AttributeError: '_CanvasItemId' object has no attribute 'x1'\"]"
+            }
+          ]
+        },
+        "artifacts": {
+          "task_dir": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\breakout",
+          "code_path": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\breakout\\candidate_game.py",
+          "trace_path": "C:\\Users\\Ori\\PycharmProjects\\FinalProject\\benchmark_artifacts\\breakout\\traces.jsonl"
+        }
+      }
+    ]
+  },
+  "comparison_vs_baseline": {
+    "is_baseline_run": true,
+    "baseline_timestamp": "2026-12-09T10:56:53",
+    "overall": {
+      "game_completeness_ratio": 1.0,
+      "game_completeness_delta_pct": 0.0,
+      "verified_rate_ratio": 1.0,
+      "verified_rate_delta_pct": 0.0,
+      "duration_ratio": 1.0,
+      "tokens_ratio": 1.0,
+      "llm_calls_ratio": 1.0,
+      "retries_and_repairs_ratio": 1.0
+    },
+    "per_task": {
+      "pong": {
+        "baseline_completeness_pct": 62.5,
+        "current_completeness_pct": 62.5,
+        "completeness_delta_pct": 0.0,
+        "completeness_ratio": 1.0,
+        "duration_ratio": 1.0,
+        "tokens_ratio": 1.0,
+        "retries_delta": 0
+      },
+      "calculator": {
+        "baseline_completeness_pct": 100.0,
+        "current_completeness_pct": 100.0,
+        "completeness_delta_pct": 0.0,
+        "completeness_ratio": 1.0,
+        "duration_ratio": 1.0,
+        "tokens_ratio": 1.0,
+        "retries_delta": 0
+      },
+      "hangman": {
+        "baseline_completeness_pct": 37.5,
+        "current_completeness_pct": 37.5,
+        "completeness_delta_pct": 0.0,
+        "completeness_ratio": 1.0,
+        "duration_ratio": 1.0,
+        "tokens_ratio": 1.0,
+        "retries_delta": 0
+      },
+      "simon": {
+        "baseline_completeness_pct": 28.6,
+        "current_completeness_pct": 28.6,
+        "completeness_delta_pct": 0.0,
+        "completeness_ratio": 1.0,
+        "duration_ratio": 1.0,
+        "tokens_ratio": 1.0,
+        "retries_delta": 0
+      },
+      "breakout": {
+        "baseline_completeness_pct": 28.6,
+        "current_completeness_pct": 28.6,
+        "completeness_delta_pct": 0.0,
+        "completeness_ratio": 1.0,
+        "duration_ratio": 1.0,
+        "tokens_ratio": 1.0,
+        "retries_delta": 0
+      }
+    }
+  },
+  "history": [
+    {
+      "timestamp": "2026-12-09T10:56:53",
+      "is_baseline": true,
+      "avg_game_completeness_pct": 51.44,
+      "verified_complete_rate_pct": 40.0,
+      "total_duration_sec": 316.344,
+      "total_tokens": 78207,
+      "total_llm_calls": 61,
+      "total_retries_and_repairs": 16,
+      "game_completeness_ratio": 1.0,
+      "duration_ratio": 1.0,
+      "tokens_ratio": 1.0
+    }
+  ]
+}
