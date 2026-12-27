@@ -55,11 +55,10 @@ class AgentLog:
 
 @dataclass
 class HarnessState:
-    user_prompt: str
+    user_spec: str
     game_name: str = ""
     app_archetype: str = "CANVAS_ARCADE"  # "CANVAS_ARCADE" or "WIDGET_GRID"
-    raw_wiki_content: str = ""
-    summarized_rules: str = ""
+    shared_state_contract: str = ""
     development_plan: str = ""
     subtasks: List[Dict[str, str]] = field(default_factory=list)
     current_subtask_index: int = 0
@@ -77,7 +76,7 @@ class HarnessState:
 
     # [TRACE] trace file location + per-run counters used for the run_end summary
     trace_file: str = field(default=TRACE_FILE_PATH, repr=False)
-    current_stage: str = "init"            # research / planning / microtask / full_ast / sandbox / repair
+    current_stage: str = "init"            # planning / microtask / full_ast / sandbox / repair
     subtask_retries: int = 0               # total micro-task retries across all sub-tasks
     microtask_failures: int = 0            # sub-tasks committed while still failing validation
     llm_calls: int = 0                     # every HTTP attempt to the model (incl. failed attempts)
@@ -95,7 +94,7 @@ class HarnessState:
             os.makedirs(trace_dir, exist_ok=True)
         with open(self.trace_file, "w", encoding="utf-8"):
             pass
-        self.record_event("run_start", user_prompt=self.user_prompt)
+        self.record_event("run_start", user_spec=self.user_spec)
 
     # [TRACE] seconds since this run started
     def elapsed(self) -> float:

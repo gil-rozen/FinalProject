@@ -1,9 +1,11 @@
-import requests
+import json
+import urllib.request
+import urllib.error
 import re
 import time
 import ast
 import textwrap
-from config import OLLAMA_BASE_URL, OLLAMA_MODEL
+from config import OLLAMA_BASE_URL, OLLAMA_MODEL, OLLAMA_NUM_CTX
 
 
 class OllamaClient:
@@ -27,7 +29,8 @@ class OllamaClient:
         user_prompt: str,
         temperature: float = 0.2,
         max_tokens: int = 600,
-        max_retries: int = 2
+        max_retries: int = 2,
+        num_ctx: int = OLLAMA_NUM_CTX
     ) -> str:
         payload = {
             "model": self.model,
@@ -38,19 +41,25 @@ class OllamaClient:
             "stream": False,
             "options": {
                 "temperature": temperature,
-                "num_ctx": 4096,
+                "num_ctx": num_ctx,
                 "num_predict": max_tokens
             }
         }
 
         last_error = None
+        encoded_payload = json.dumps(payload).encode("utf-8")
         for attempt in range(max_retries):
             # [TRACE] start timing this model attempt
             call_start = time.perf_counter()
             try:
-                response = requests.post(self.api_url, json=payload, timeout=600)
-                response.raise_for_status()
-                data = response.json()
+                req = urllib.request.Request(
+                    self.api_url,
+                    data=encoded_payload,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=600) as response:
+                    data = json.loads(response.read().decode("utf-8"))
                 content = data.get("message", {}).get("content", "").strip()
                 # [TRACE] record successful call: latency + Ollama token counts
                 self._emit_trace({
@@ -66,7 +75,7 @@ class OllamaClient:
                     "response_chars": len(content),
                 })
                 return content
-            except requests.exceptions.RequestException as e:
+            except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError, OSError, json.JSONDecodeError) as e:
                 last_error = e
                 # [TRACE] record failed call attempt
                 self._emit_trace({

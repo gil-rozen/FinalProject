@@ -180,6 +180,107 @@ class ASTMerger:
         return non_scaffold if non_scaffold else found
 
     @classmethod
+    def find_contract_related_methods(
+        cls,
+        code: str,
+        error_report: str,
+        archetype: str = ""
+    ) -> List[str]:
+        """
+        Finds all editable class methods involved in an error, expanding scope beyond the
+        crashing/failing method to include earlier contract-defining methods (e.g. `setup_game`
+        or `setup_ui`) whenever the failure stems from a missing or mismatched `self.*` binding.
+        Ordered in class-definition order so initializer methods appear before consumer methods.
+        """
+        enclosing = cls.find_enclosing_methods(code, error_report)
+        if not code:
+            return enclosing
+        tree = cls.parse_with_salvage(code)
+        if tree is None:
+            return enclosing
+
+        classes = [n for n in tree.body if isinstance(n, ast.ClassDef)]
+        if not classes:
+            return enclosing
+
+        main_cls = classes[0]
+        scaffold_internals = {
+            "__init__", "setup_controls", "on_key_press", "on_key_release",
+            "game_loop", "check_collision", "_to_bbox", "_configure_grid_weights", "reset_game"
+        }
+
+        class_methods_in_order: List[str] = []
+        attr_owners: Dict[str, List[str]] = {}
+        method_nodes_by_name: Dict[str, ast.FunctionDef] = {}
+
+        for node in main_cls.body:
+            if isinstance(node, ast.FunctionDef):
+                method_nodes_by_name[node.name] = node
+                if node.name not in scaffold_internals:
+                    class_methods_in_order.append(node.name)
+                    for sub in ast.walk(node):
+                        if (
+                            isinstance(sub, ast.Attribute)
+                            and isinstance(sub.ctx, ast.Store)
+                            and isinstance(sub.value, ast.Name)
+                            and sub.value.id == "self"
+                        ):
+                            owners = attr_owners.setdefault(sub.attr, [])
+                            if node.name not in owners:
+                                owners.append(node.name)
+
+        related_set: Set[str] = {m for m in enclosing if m not in scaffold_internals}
+
+        if error_report:
+            # 1. Explicit `def <method>` references in error diagnostics (e.g. `[Contract Mismatch with def setup_game]`)
+            for m_match in re.finditer(r"\bdef\s+([a-zA-Z_][a-zA-Z0-9_]*)\b", error_report):
+                m_name = m_match.group(1)
+                if m_name in method_nodes_by_name and m_name not in scaffold_internals:
+                    related_set.add(m_name)
+
+            # 2. `self.<attr>` names mentioned in error_report or on the failing line(s)
+            referenced_attrs: Set[str] = {
+                m.group(1) for m in re.finditer(r"\bself\.([a-zA-Z_][a-zA-Z0-9_]*)\b", error_report)
+            }
+            code_lines = code.splitlines()
+            for ln_str in re.findall(r"line (\d+)", error_report):
+                ln = int(ln_str)
+                if 1 <= ln <= len(code_lines):
+                    for m in re.finditer(r"\bself\.([a-zA-Z_][a-zA-Z0-9_]*)\b", code_lines[ln - 1]):
+                        referenced_attrs.add(m.group(1))
+
+            for attr in referenced_attrs:
+                for owner in attr_owners.get(attr, []):
+                    related_set.add(owner)
+
+            # 3. Cross-method contract / initialization error indicators -> include primary setup hook
+            cross_method_signals = (
+                "Contract Mismatch",
+                "Undefined Attribute Error",
+                "Undefined Method Error",
+                "Method Signature Mismatch Error",
+                "Incomplete Implementation Error",
+                "UI Verification Failed",
+                "Tkinter Coords",
+                "Tkinter Canvas",
+                "AttributeError",
+            )
+            if any(sig in error_report for sig in cross_method_signals):
+                setup_hook = "setup_ui" if archetype == "WIDGET_GRID" else "setup_game"
+                if setup_hook in method_nodes_by_name:
+                    related_set.add(setup_hook)
+
+        if not related_set:
+            return enclosing
+
+        # Return methods in class-definition order (e.g. setup_game before update_game)
+        ordered = [m for m in class_methods_in_order if m in related_set]
+        for m in related_set:
+            if m not in ordered:
+                ordered.append(m)
+        return ordered
+
+    @classmethod
     def _sanitize_method(cls, fn_node: ast.FunctionDef, init_has_canvas: bool) -> ast.FunctionDef:
         """Ensures `self` is first arg and removes accidental duplicate tk.Tk() or container destruction inside non-init methods."""
         if not fn_node.args.args or fn_node.args.args[0].arg != "self":
@@ -614,6 +715,120 @@ class ASTValidator:
         return min_args, max_args
 
     @classmethod
+    def _is_pure_numeric_expr(
+        cls,
+        val_node: ast.AST,
+        numeric_self_attrs: Set[str],
+        numeric_locals: Set[str],
+        module_numeric_consts: Set[str],
+    ) -> bool:
+        """
+        Returns True ONLY when `val_node` is deterministically a scalar numeric expression
+        (never a canvas item ID, string tag, widget, None, container, or arbitrary helper call).
+        """
+        if isinstance(val_node, ast.Constant):
+            return isinstance(val_node.value, (int, float)) and not isinstance(val_node.value, bool)
+        if isinstance(val_node, ast.UnaryOp) and isinstance(val_node.op, (ast.UAdd, ast.USub)):
+            return cls._is_pure_numeric_expr(val_node.operand, numeric_self_attrs, numeric_locals, module_numeric_consts)
+        if isinstance(val_node, ast.BinOp) and isinstance(
+            val_node.op, (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow)
+        ):
+            return (
+                cls._is_pure_numeric_expr(val_node.left, numeric_self_attrs, numeric_locals, module_numeric_consts)
+                and cls._is_pure_numeric_expr(val_node.right, numeric_self_attrs, numeric_locals, module_numeric_consts)
+            )
+        if (
+            isinstance(val_node, ast.Attribute)
+            and isinstance(val_node.value, ast.Name)
+            and val_node.value.id == "self"
+        ):
+            return val_node.attr in numeric_self_attrs
+        if isinstance(val_node, ast.Name):
+            return val_node.id in numeric_locals or val_node.id in module_numeric_consts
+        if isinstance(val_node, ast.IfExp):
+            return (
+                cls._is_pure_numeric_expr(val_node.body, numeric_self_attrs, numeric_locals, module_numeric_consts)
+                and cls._is_pure_numeric_expr(val_node.orelse, numeric_self_attrs, numeric_locals, module_numeric_consts)
+            )
+        if isinstance(val_node, ast.Call):
+            if isinstance(val_node.func, ast.Name):
+                fn = val_node.func.id
+                if fn == "float" and len(val_node.args) == 1:
+                    return True
+                if fn in ("abs", "round", "min", "max", "int") and val_node.args:
+                    return all(
+                        cls._is_pure_numeric_expr(a, numeric_self_attrs, numeric_locals, module_numeric_consts)
+                        for a in val_node.args
+                    )
+            elif isinstance(val_node.func, ast.Attribute) and isinstance(val_node.func.value, ast.Name):
+                mod_name = val_node.func.value.id
+                attr_name = val_node.func.attr
+                if mod_name == "random":
+                    if attr_name in ("random", "uniform", "randint", "randrange", "gauss"):
+                        return True
+                    if attr_name == "choice" and len(val_node.args) == 1 and isinstance(val_node.args[0], (ast.List, ast.Tuple)):
+                        elts = val_node.args[0].elts
+                        return bool(elts) and all(
+                            cls._is_pure_numeric_expr(e, numeric_self_attrs, numeric_locals, module_numeric_consts)
+                            for e in elts
+                        )
+                elif mod_name == "math" and attr_name in (
+                    "sin", "cos", "tan", "asin", "acos", "atan", "atan2",
+                    "sqrt", "hypot", "ceil", "floor", "fabs", "radians", "degrees"
+                ):
+                    return True
+        return False
+
+    @classmethod
+    def _inspect_numeric_contradiction(
+        cls,
+        arg_node: ast.AST,
+        numeric_self_owners: Dict[str, str],
+        numeric_locals: Set[str],
+        module_numeric_consts: Set[str],
+        current_method: str,
+    ) -> Tuple[bool, str, str]:
+        """
+        Checks whether an argument passed where a canvas item ID/tag is expected is actually
+        a tracked scalar numeric coordinate/value. Returns (is_contradiction, arg_src, owner_method).
+        """
+        arg_src = ast.unparse(arg_node)
+        if (
+            isinstance(arg_node, ast.Attribute)
+            and isinstance(arg_node.value, ast.Name)
+            and arg_node.value.id == "self"
+            and arg_node.attr in numeric_self_owners
+        ):
+            return True, arg_src, numeric_self_owners[arg_node.attr]
+        if isinstance(arg_node, ast.Name) and arg_node.id in numeric_locals:
+            return True, arg_src, current_method or "current method"
+        if isinstance(arg_node, ast.Constant) and isinstance(arg_node.value, float):
+            return True, arg_src, current_method or "current method"
+        if isinstance(arg_node, ast.UnaryOp) and isinstance(arg_node.op, ast.USub):
+            if cls._is_pure_numeric_expr(arg_node, set(numeric_self_owners.keys()), numeric_locals, module_numeric_consts):
+                return True, arg_src, current_method or "current method"
+        if isinstance(arg_node, ast.BinOp):
+            if cls._is_pure_numeric_expr(arg_node, set(numeric_self_owners.keys()), numeric_locals, module_numeric_consts):
+                # Attribute owner if a self.<attr> participates in the arithmetic expression
+                for sub in ast.walk(arg_node):
+                    if (
+                        isinstance(sub, ast.Attribute)
+                        and isinstance(sub.value, ast.Name)
+                        and sub.value.id == "self"
+                        and sub.attr in numeric_self_owners
+                    ):
+                        return True, arg_src, numeric_self_owners[sub.attr]
+                return True, arg_src, current_method or "current method"
+        return False, arg_src, ""
+
+    @staticmethod
+    def _format_known_canvas_items(canvas_item_self_owners: Dict[str, str]) -> str:
+        if not canvas_item_self_owners:
+            return "none (no `self.<handle> = self.canvas.create_*()` item IDs are stored on `self` yet)"
+        items = [f"`self.{attr}` (created in `def {owner}`)" for attr, owner in sorted(canvas_item_self_owners.items())]
+        return ", ".join(items)
+
+    @classmethod
     def _check_ast_rules(
         cls,
         tree: ast.Module,
@@ -622,8 +837,113 @@ class ASTValidator:
         only_target_method: Optional[str] = None
     ) -> Tuple[bool, Optional[str]]:
         canvas_item_self_attrs: Set[str] = set()
+        canvas_item_self_owners: Dict[str, str] = {}
+        canvas_item_self_kinds: Dict[str, str] = {}
         canvas_item_local_vars: Set[str] = set()
         collection_tuple_arity: Dict[str, int] = {}
+
+        # Collect module-level numeric constants (e.g. CANVAS_WIDTH = 600)
+        module_numeric_consts: Set[str] = set()
+        for top_node in tree.body:
+            if isinstance(top_node, ast.Assign) and len(top_node.targets) == 1 and isinstance(top_node.targets[0], ast.Name):
+                if cls._is_pure_numeric_expr(top_node.value, set(), set(), module_numeric_consts):
+                    module_numeric_consts.add(top_node.targets[0].id)
+
+        # Collect per-method assignments to `self.<attr>` to determine canvas item IDs vs. pure scalar numeric attributes
+        self_attr_assignments: Dict[str, List[Tuple[str, ast.AST]]] = {}
+        method_numeric_locals: Dict[str, Set[str]] = {}
+        method_local_canvas_kinds: Dict[str, Dict[str, str]] = {}
+
+        for cls_node in [n for n in tree.body if isinstance(n, ast.ClassDef)]:
+            for fn_node in [n for n in cls_node.body if isinstance(n, ast.FunctionDef)]:
+                m_name = fn_node.name
+                for sub in ast.walk(fn_node):
+                    if isinstance(sub, ast.Assign):
+                        is_create = cls._is_canvas_create_call(sub.value)
+                        create_kind = sub.value.func.attr if is_create and isinstance(sub.value, ast.Call) and isinstance(sub.value.func, ast.Attribute) else ""
+                        for tgt in sub.targets:
+                            if isinstance(tgt, ast.Attribute) and isinstance(tgt.value, ast.Name) and tgt.value.id == "self":
+                                self_attr_assignments.setdefault(tgt.attr, []).append((m_name, sub.value))
+                                if is_create and tgt.attr not in PROTECTED_SCAFFOLD_WIDGETS:
+                                    canvas_item_self_attrs.add(tgt.attr)
+                                    if tgt.attr not in canvas_item_self_owners or canvas_item_self_owners[tgt.attr] == "__init__":
+                                        canvas_item_self_owners[tgt.attr] = m_name
+                                    canvas_item_self_kinds[tgt.attr] = create_kind
+                            elif isinstance(tgt, ast.Name) and is_create:
+                                canvas_item_local_vars.add(tgt.id)
+                                method_local_canvas_kinds.setdefault(m_name, {})[tgt.id] = create_kind
+                    elif isinstance(sub, ast.AugAssign):
+                        tgt = sub.target
+                        if isinstance(tgt, ast.Attribute) and isinstance(tgt.value, ast.Name) and tgt.value.id == "self":
+                            synth = ast.BinOp(left=ast.Attribute(value=ast.Name(id="self", ctx=ast.Load()), attr=tgt.attr, ctx=ast.Load()), op=sub.op, right=sub.value)
+                            self_attr_assignments.setdefault(tgt.attr, []).append((m_name, synth))
+
+        # Fixed-point resolution of `self.<attr>` attributes that are strictly scalar numbers across all assignments
+        scaffold_score_attrs = {"score", "score1", "score2"}
+        candidate_numeric_self: Set[str] = {
+            attr for attr in self_attr_assignments
+            if attr not in canvas_item_self_attrs
+            and attr not in PROTECTED_SCAFFOLD_WIDGETS
+        }
+        # Seed obviously numeric single-literal attributes, then refine so only attributes whose EVERY assignment is numeric remain
+        known_numeric_self: Set[str] = set()
+        for _ in range(3):
+            next_numeric: Set[str] = set()
+            for attr in candidate_numeric_self:
+                assigns = self_attr_assignments.get(attr, [])
+                if assigns and all(
+                    cls._is_pure_numeric_expr(rhs, known_numeric_self | {attr}, set(), module_numeric_consts)
+                    for _, rhs in assigns
+                ):
+                    next_numeric.add(attr)
+            if next_numeric == known_numeric_self:
+                break
+            known_numeric_self = next_numeric
+
+        numeric_self_owners: Dict[str, str] = {}
+        for attr in known_numeric_self:
+            assigns = self_attr_assignments[attr]
+            # Prefer non-__init__ initializer (e.g. setup_game) over __init__ when reporting contract owner
+            non_init = [m for m, _ in assigns if m not in ("__init__", "reset_game")]
+            if non_init:
+                # Prefer setup_game / setup_ui if present among assigners
+                if "setup_game" in non_init:
+                    numeric_self_owners[attr] = "setup_game"
+                elif "setup_ui" in non_init:
+                    numeric_self_owners[attr] = "setup_ui"
+                else:
+                    numeric_self_owners[attr] = non_init[0]
+            elif attr in scaffold_score_attrs:
+                numeric_self_owners[attr] = "__init__"
+            else:
+                numeric_self_owners[attr] = assigns[0][0]
+
+        # Resolve strictly numeric local variables per method
+        for cls_node in [n for n in tree.body if isinstance(n, ast.ClassDef)]:
+            for fn_node in [n for n in cls_node.body if isinstance(n, ast.FunctionDef)]:
+                local_assigns: Dict[str, List[ast.AST]] = {}
+                arg_names = {a.arg for a in fn_node.args.args}
+                for sub in ast.walk(fn_node):
+                    if isinstance(sub, ast.Assign):
+                        for tgt in sub.targets:
+                            if isinstance(tgt, ast.Name) and tgt.id not in arg_names and tgt.id not in canvas_item_local_vars:
+                                local_assigns.setdefault(tgt.id, []).append(sub.value)
+                    elif isinstance(sub, ast.AugAssign) and isinstance(sub.target, ast.Name):
+                        vname = sub.target.id
+                        if vname not in arg_names and vname not in canvas_item_local_vars:
+                            synth = ast.BinOp(left=ast.Name(id=vname, ctx=ast.Load()), op=sub.op, right=sub.value)
+                            local_assigns.setdefault(vname, []).append(synth)
+                num_locals: Set[str] = set()
+                for _ in range(2):
+                    for vname, rhs_list in local_assigns.items():
+                        if rhs_list and all(
+                            cls._is_pure_numeric_expr(r, known_numeric_self, num_locals | {vname}, module_numeric_consts)
+                            for r in rhs_list
+                        ):
+                            num_locals.add(vname)
+                        else:
+                            num_locals.discard(vname)
+                method_numeric_locals[fn_node.name] = num_locals
 
         for node in ast.walk(tree):
             # Track tuple element arity for list/tuple literals of tuples (e.g. self.points = [(x, y), ...])
@@ -721,6 +1041,18 @@ class ASTValidator:
                                 f"Unpack in exact order: `x1, y1, x2, y2 = self.canvas.coords(item_id)`!"
                             )
 
+        lineno_to_method: Dict[int, str] = {}
+        class_defined_methods: Set[str] = set()
+        for cls_node in [n for n in tree.body if isinstance(n, ast.ClassDef)]:
+            for fn_node in [n for n in cls_node.body if isinstance(n, ast.FunctionDef)]:
+                class_defined_methods.add(fn_node.name)
+                start_ln = getattr(fn_node, "lineno", 0)
+                end_ln = getattr(fn_node, "end_lineno", start_ln)
+                for ln in range(start_ln, end_ln + 1):
+                    lineno_to_method[ln] = fn_node.name
+
+        known_items_summary = cls._format_known_canvas_items(canvas_item_self_owners)
+
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 for alias in node.names:
@@ -743,21 +1075,28 @@ class ASTValidator:
                     return False, "Forbidden function 'input()' detected. All interaction must occur inside Tkinter GUI."
 
                 if isinstance(node.func, ast.Attribute):
-                    # Check 1: Reject .move() calls on canvas item attributes (e.g. self.ball.move(...))
-                    if node.func.attr == "move":
-                        receiver = node.func.value
-                        is_valid_canvas_receiver = False
-                        if isinstance(receiver, ast.Name) and (receiver.id == "self" or "canvas" in receiver.id.lower()):
-                            is_valid_canvas_receiver = True
-                        elif (
+                    cur_ln = getattr(node, "lineno", 0)
+                    cur_method = lineno_to_method.get(cur_ln, "")
+                    cur_num_locals = method_numeric_locals.get(cur_method, set())
+                    receiver = node.func.value
+                    is_canvas_widget_receiver = (
+                        (isinstance(receiver, ast.Name) and "canvas" in receiver.id.lower())
+                        or (
                             isinstance(receiver, ast.Attribute)
                             and isinstance(receiver.value, ast.Name)
                             and receiver.value.id == "self"
                             and "canvas" in receiver.attr.lower()
-                        ):
-                            is_valid_canvas_receiver = True
+                        )
+                    )
 
-                        if not is_valid_canvas_receiver:
+                    # Check 1: Reject .move() calls on non-canvas item attributes, and validate canvas.move(item_id, dx, dy)
+                    if node.func.attr == "move":
+                        is_self_helper_move = (
+                            isinstance(receiver, ast.Name)
+                            and receiver.id == "self"
+                            and "move" in class_defined_methods
+                        )
+                        if not is_canvas_widget_receiver and not is_self_helper_move:
                             bad_call = ast.unparse(node)
                             target_expr = ast.unparse(receiver)
                             args_src = ", ".join(ast.unparse(a) for a in node.args)
@@ -767,15 +1106,41 @@ class ASTValidator:
                                 else f"self.canvas.move({target_expr}, dx, dy)"
                             )
                             return False, (
-                                f"Tkinter Canvas Movement Error at line {getattr(node, 'lineno', '?')}: "
-                                f"Invalid call `{bad_call}`! In Tkinter, `canvas.create_rectangle()` and `canvas.create_oval()` "
-                                f"return integer item IDs, not objects (`AttributeError: 'int' object has no attribute 'move'`). "
-                                f"You MUST use `{replacement}` for all canvas movement!"
+                                f"Tkinter Canvas Movement Error at line {cur_ln or '?'}: "
+                                f"Invalid call `{bad_call}`! In Tkinter, `self.canvas.create_*()` returns integer item IDs, "
+                                f"not objects (`AttributeError: 'int' object has no attribute 'move'`). "
+                                f"You MUST use `{replacement}` for canvas item movement!"
                             )
 
-                    # Check 2: Reject .config() / .configure() calls on variables assigned from canvas.create_*()
+                        if is_canvas_widget_receiver:
+                            bad_call = ast.unparse(node)
+                            has_starred = any(isinstance(a, ast.Starred) for a in node.args)
+                            if node.args:
+                                is_num_err, bad_arg_src, owner_m = cls._inspect_numeric_contradiction(
+                                    node.args[0], numeric_self_owners, cur_num_locals, module_numeric_consts, cur_method
+                                )
+                                if is_num_err:
+                                    return False, (
+                                        f"Tkinter Canvas Movement Error at line {cur_ln or '?'} [Contract Mismatch with def {owner_m}]: "
+                                        f"Invalid call `{bad_call}`! The first argument `{bad_arg_src}` is a numeric coordinate/value "
+                                        f"(initialized in `def {owner_m}`), NOT a canvas item ID or tag returned by `self.canvas.create_*()`. "
+                                        f"`self.canvas.move(item_id, dx, dy)` requires a stored canvas item handle as its FIRST argument, "
+                                        f"followed by `(dx, dy)` pixel displacements. "
+                                        f"Canvas item ID attributes currently stored on `self`: {known_items_summary}. "
+                                        f"Fix: store the entity's canvas item handle in `def {owner_m}(self):` (e.g. `self.<entity>_id = self.canvas.create_*(...)`) "
+                                        f"and call `self.canvas.move(self.<entity>_id, dx, dy)`."
+                                    )
+                            if not has_starred and len(node.args) != 3:
+                                return False, (
+                                    f"Tkinter Canvas Movement Error at line {cur_ln or '?'}: "
+                                    f"Invalid call `{bad_call}` passing {len(node.args)} argument(s)! "
+                                    f"`self.canvas.move(item_id, dx, dy)` requires exactly 3 arguments: "
+                                    f"(1) a canvas item ID or tag returned by `self.canvas.create_*()`, (2) `dx`, and (3) `dy`. "
+                                    f"Canvas item ID attributes currently stored on `self`: {known_items_summary}."
+                                )
+
+                    # Check 2: Reject .config() / .configure() on canvas item IDs, and validate canvas.itemconfig(item_id, ...)
                     if node.func.attr in ("config", "configure"):
-                        receiver = node.func.value
                         is_canvas_item_receiver = False
                         if (
                             isinstance(receiver, ast.Attribute)
@@ -791,26 +1156,102 @@ class ASTValidator:
                             bad_call = ast.unparse(node)
                             target_expr = ast.unparse(receiver)
                             return False, (
-                                f"Tkinter Canvas Item Config Error at line {getattr(node, 'lineno', '?')}: "
+                                f"Tkinter Canvas Item Config Error at line {cur_ln or '?'}: "
                                 f"Invalid call `{bad_call}`! `{target_expr}` was assigned from `self.canvas.create_*()`, "
                                 f"which returns an integer Canvas item ID (not a widget) and has no `.config()` method. "
                                 f"To update a canvas item, use `self.canvas.itemconfig({target_expr}, ...)` — or to update the score label widget, "
                                 f"use `self.score_label.config(text=...)`!"
                             )
 
-                    # Check 3: Enforce 4 coordinate arguments on canvas.coords(item, x1, y1, x2, y2) setter calls
-                    if node.func.attr == "coords" and len(node.args) > 1:
-                        has_starred = any(isinstance(a, ast.Starred) for a in node.args)
-                        if not has_starred and len(node.args) != 5:
+                    if is_canvas_widget_receiver and node.func.attr in ("itemconfig", "itemconfigure") and node.args:
+                        is_num_err, bad_arg_src, owner_m = cls._inspect_numeric_contradiction(
+                            node.args[0], numeric_self_owners, cur_num_locals, module_numeric_consts, cur_method
+                        )
+                        if is_num_err:
                             bad_call = ast.unparse(node)
-                            item_expr = ast.unparse(node.args[0])
-                            coord_count = len(node.args) - 1
                             return False, (
-                                f"Tkinter Coords Setter Error at line {getattr(node, 'lineno', '?')}: "
-                                f"Invalid call `{bad_call}` passing {coord_count} coordinate arguments! "
-                                f"For rectangles and ovals, `self.canvas.coords({item_expr}, x1, y1, x2, y2)` requires 4 coordinate arguments "
-                                f"(left, top, right, bottom), NOT {coord_count}!"
+                                f"Tkinter Canvas Item Config Error at line {cur_ln or '?'} [Contract Mismatch with def {owner_m}]: "
+                                f"Invalid call `{bad_call}`! The first argument `{bad_arg_src}` is a numeric value "
+                                f"(initialized in `def {owner_m}`), NOT a canvas item ID or tag returned by `self.canvas.create_*()`. "
+                                f"Canvas item ID attributes currently stored on `self`: {known_items_summary}."
                             )
+
+                    # Check 3: Validate canvas.coords(...) item ID vs. coordinate contradictions and setter argument counts
+                    if is_canvas_widget_receiver and node.func.attr == "coords":
+                        bad_call = ast.unparse(node)
+                        has_starred = any(isinstance(a, ast.Starred) for a in node.args)
+                        if not node.args:
+                            return False, (
+                                f"Tkinter Coords Setter Error at line {cur_ln or '?'}: "
+                                f"Invalid empty call `{bad_call}`! Pass a canvas item ID `self.canvas.coords(item_id)` to read coordinates, "
+                                f"or `self.canvas.coords(item_id, x1, y1, x2, y2)` to update coordinates."
+                            )
+
+                        first_arg = node.args[0]
+                        is_num_err, bad_arg_src, owner_m = cls._inspect_numeric_contradiction(
+                            first_arg, numeric_self_owners, cur_num_locals, module_numeric_consts, cur_method
+                        )
+                        if is_num_err:
+                            return False, (
+                                f"Tkinter Coords Contradiction Error at line {cur_ln or '?'} [Contract Mismatch with def {owner_m}]: "
+                                f"Invalid call `{bad_call}`! The first argument `{bad_arg_src}` is a numeric coordinate/value "
+                                f"(initialized in `def {owner_m}`), NOT a canvas item ID or tag returned by `self.canvas.create_*()`. "
+                                f"`self.canvas.coords(item_id, ...)` requires a stored canvas item handle as its FIRST argument. "
+                                f"Canvas item ID attributes currently stored on `self`: {known_items_summary}.\n"
+                                f"How to fix:\n"
+                                f"- Store the entity's canvas item handle in `def {owner_m}(self):` (e.g. `self.<entity>_id = self.canvas.create_*(...)`) "
+                                f"and pass `self.<entity>_id` as the first argument (`self.canvas.coords(self.<entity>_id, x1, y1, x2, y2)` or `x1, y1, x2, y2 = self.canvas.coords(self.<entity>_id)`).\n"
+                                f"- Or, if computing a `[x1, y1, x2, y2]` bounding box purely from numeric coordinates without updating a canvas item, "
+                                f"construct `[x1, y1, x2, y2]` directly instead of calling `self.canvas.coords(...)`."
+                            )
+
+                        if len(node.args) > 1 and not has_starred:
+                            # Determine expected coordinate count based on the item's creation kind if known
+                            item_kind = ""
+                            is_known_item_or_tag = False
+                            if (
+                                isinstance(first_arg, ast.Attribute)
+                                and isinstance(first_arg.value, ast.Name)
+                                and first_arg.value.id == "self"
+                                and first_arg.attr in canvas_item_self_attrs
+                            ):
+                                is_known_item_or_tag = True
+                                item_kind = canvas_item_self_kinds.get(first_arg.attr, "")
+                            elif isinstance(first_arg, ast.Name) and first_arg.id in canvas_item_local_vars:
+                                is_known_item_or_tag = True
+                                item_kind = method_local_canvas_kinds.get(cur_method, {}).get(first_arg.id, "")
+                            elif isinstance(first_arg, ast.Constant) and isinstance(first_arg.value, str):
+                                is_known_item_or_tag = True
+
+                            coord_count = len(node.args) - 1
+                            if item_kind in ("create_text", "create_image", "create_bitmap", "create_window"):
+                                valid_coord_arity = coord_count == 2
+                                expected_sig = "self.canvas.coords(item_id, x, y)"
+                                expected_desc = "1 canvas item ID followed by 2 coordinates `(x, y)`"
+                            elif item_kind == "create_polygon":
+                                valid_coord_arity = coord_count >= 6 and coord_count % 2 == 0
+                                expected_sig = "self.canvas.coords(item_id, x1, y1, x2, y2, x3, y3, ...)"
+                                expected_desc = "1 canvas item ID followed by an even number (>= 6) of polygon coordinates"
+                            else:
+                                valid_coord_arity = coord_count in (2, 4) if item_kind == "" and isinstance(first_arg, ast.Constant) and isinstance(first_arg.value, str) else coord_count == 4
+                                expected_sig = "self.canvas.coords(item_id, x1, y1, x2, y2)"
+                                expected_desc = "1 canvas item ID followed by 4 bounding-box/line coordinates `(x1, y1, x2, y2)`"
+
+                            if not valid_coord_arity:
+                                first_src = ast.unparse(first_arg)
+                                handle_hint = (
+                                    ""
+                                    if is_known_item_or_tag
+                                    else (
+                                        f" Note: `{first_src}` is NOT one of the `self.canvas.create_*()` item handles currently stored on `self` "
+                                        f"({known_items_summary}) — ensure you pass a valid canvas item ID as the 1st argument rather than omitting `item_id`!"
+                                    )
+                                )
+                                return False, (
+                                    f"Tkinter Coords Setter Error at line {cur_ln or '?'}: "
+                                    f"Invalid call `{bad_call}` passing {len(node.args)} total arguments ({coord_count} after the first argument)! "
+                                    f"`{expected_sig}` requires {expected_desc}.{handle_hint}"
+                                )
 
                     # Check 4: Enforce 4 coordinate arguments on create_rectangle / create_oval (and no height= keyword)
                     if node.func.attr in ("create_rectangle", "create_oval"):
@@ -878,6 +1319,29 @@ class ASTValidator:
                                             f"Call `{ast.unparse(sub)}` passes {passed_a} argument(s), "
                                             f"but `def {m_name}({sig_args}):` expects {min_a if min_a == max_a else f'{min_a}..{max_a}'} argument(s)!"
                                         )
+                                    # Check scaffold check_collision(id1, id2) against scalar numeric coordinates
+                                    sub_ln = getattr(sub, "lineno", 0)
+                                    sub_method = lineno_to_method.get(sub_ln, "")
+                                    if (
+                                        m_name == "check_collision"
+                                        and "_to_bbox" in defined_methods
+                                        and sub_method != "check_collision"
+                                        and len(sub.args) == 2
+                                    ):
+                                        sub_num_locals = method_numeric_locals.get(sub_method, set())
+                                        for c_arg in sub.args:
+                                            is_num_err, bad_arg_src, owner_m = cls._inspect_numeric_contradiction(
+                                                c_arg, numeric_self_owners, sub_num_locals, module_numeric_consts, sub_method
+                                            )
+                                            if is_num_err:
+                                                return False, (
+                                                    f"Tkinter Coords Collision Error at line {sub_ln or '?'} [Contract Mismatch with def {owner_m}]: "
+                                                    f"Invalid call `{ast.unparse(sub)}`! Argument `{bad_arg_src}` is a single numeric coordinate/value "
+                                                    f"(initialized in `def {owner_m}`), NOT a canvas item ID or a 4-element `[x1, y1, x2, y2]` bounding box. "
+                                                    f"`self.check_collision(obj1, obj2)` accepts two canvas item IDs (from `self.canvas.create_*()`) "
+                                                    f"or `[x1, y1, x2, y2]` bounding-box lists/tuples. "
+                                                    f"Canvas item ID attributes currently stored on `self`: {known_items_summary}."
+                                                )
 
                     elif isinstance(sub, ast.Attribute) and isinstance(sub.ctx, ast.Load):
                         if isinstance(sub.value, ast.Name) and sub.value.id == "self":
