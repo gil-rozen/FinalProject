@@ -6,8 +6,8 @@ import os
 # [TRACE] high-resolution timer used for elapsed_sec on every trace event
 import time
 
-# [TRACE] single trace file next to main.py / state.py, overwritten on every run
-TRACE_FILE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "traces.jsonl")
+# [TRACE] single trace file inside evaluation/, overwritten on every run
+TRACE_FILE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evaluation", "traces.jsonl")
 
 
 # [TRACE] maps raw AST / sandbox error messages to short categories so the analyzer can count them
@@ -90,6 +90,9 @@ class HarnessState:
     # [TRACE] overwrite the trace file at the start of each run and write the run_start event
     def __post_init__(self):
         self._start_perf = time.perf_counter()
+        trace_dir = os.path.dirname(self.trace_file)
+        if trace_dir:
+            os.makedirs(trace_dir, exist_ok=True)
         with open(self.trace_file, "w", encoding="utf-8"):
             pass
         self.record_event("run_start", user_prompt=self.user_prompt)
