@@ -1,4 +1,6 @@
 ADR-000-Version-1-Establishme: 
   *(Accepted, 2026-12-24)* - Establishes the current state of the project as the Version 1 baseline and mandates a formal ADR for every future architectural decision.
+
+
 ADR-001-Change Of Prompt Format:
   *(Accepted, 2026-12-24)* - Transitions the agent pipeline from single-sentence prompts to structured natural-English specifications as the input baseline for planning and code generation.
