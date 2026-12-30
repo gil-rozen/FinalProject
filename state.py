@@ -6,8 +6,14 @@ import os
 # [TRACE] high-resolution timer used for elapsed_sec on every trace event
 import time
 
-# [TRACE] single trace file inside evaluation/, overwritten on every run
-TRACE_FILE_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "evaluation", "traces.jsonl")
+# [TRACE] single active trace file inside eval/traces/_scratch/, overwritten on every run
+TRACE_FILE_PATH = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)),
+    "eval",
+    "traces",
+    "_scratch",
+    "active_traces.jsonl",
+)
 
 
 # [TRACE] maps raw AST / sandbox error messages to short categories so the analyzer can count them

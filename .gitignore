@@ -3,3 +3,6 @@ __pycache__/
 .idea/
 *.pyc
 failed_candidate.py
+eval/traces/_scratch/
+eval_results/*.tmp
+eval_results/.*.tmp
