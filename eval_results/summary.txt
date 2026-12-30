@@ -1,0 +1,48 @@
+======================================================================
+  AUTONOMOUS MULTI-AGENT GAME HARNESS — EVALUATION SUMMARY
+======================================================================
+Evaluated At : 2026-12-30T18:45:14
+Git Commit   : 753c15d
+Eval Mode    : live_llm (Provisional: False)
+Tasks / Runs : 10 tasks / 30 runs
+Stage Weights: Playability 35.0% | Trajectory 35.0% | Semantic Judge 30.0%
+----------------------------------------------------------------------
+OVERALL SCORE:  50.84 / 100.00  (Grade: F)
+  Playability:  34.72 / 100.00
+  Trajectory :  53.70 / 100.00  (Complete: 60.0% | First-Shot: 13.3%)
+  GPA Judge  :  66.32 / 100.00  (LLM-Only:  66.32 [30 runs] | Heuristic:    N/A [0 runs])
+
+PER-CATEGORY SCORES:
+  - board_turn_based          :  55.27
+  - grid_logic                :  36.94
+  - logic_deduction           :  46.14
+  - math_ui                   :  81.88
+  - memory_game               :  36.44
+  - narrative_state_machine   :  45.82
+  - realtime_arcade           :  66.58
+  - word_game                 :  35.87
+
+PER-TASK BREAKDOWN:
+  Task               Category                Runs   Play   Traj  Judge  Final  Sprd Grd  Flags
+  ------------------------------------------------------------------------------------------------
+  pong               realtime_arcade            3  55.00  59.49  67.22  60.24 65.41   D  CRASH
+  calculator         math_ui                    3  70.56  89.59  86.11  81.88 10.36   B  OK
+  hangman            word_game                  3  23.06  27.51  60.56  35.87 31.87   F  CRASH
+  simon              memory_game                3  23.06  30.58  58.89  36.44 49.32   F  CRASH
+  breakout           realtime_arcade            3  40.28  96.33  83.67  72.91 21.67   C  CRASH
+  tic_tac_toe        board_turn_based           3  23.06  61.24  85.89  55.27 56.41   F  CRASH
+  interactive_story  narrative_state_machine    3  20.83  64.37  53.33  45.82 48.56   F  CRASH
+  minesweeper        grid_logic                 3  16.67  42.45  48.89  35.36 37.23   F  CRASH
+  game_2048          grid_logic                 3  27.50  29.85  61.45  38.51 63.79   F  CRASH
+  bulls_and_cows     logic_deduction            3  47.22  35.57  57.22  46.14 56.12   F  OK
+
+ARTIFACT & JUDGE INTEGRITY:
+  Trace Schema Status  : {'current': 30}
+  Trace Integrity Flags: incomplete_runs=0, legacy_runs=0, malformed_json_lines=0
+  Playability Failures : {'runtime_crash': 13, 'behavioral_failure': 14, 'adapter_mismatch': 3}
+  Judge Backends       : {'trulens_google': 30}
+  Judge Fallback Causes: {'none': 30}
+  Judge Schema Invalid : 0
+  Quota & Breakers     : api_429_errors=0, retried_ok=0, circuit_breaker_skips=0
+  Cross-Stage Diverge  : {'judge_vs_playability_divergence': 16, 'judge_vs_trajectory_divergence': 12, 'trajectory_vs_playability_divergence': 11, 'judge_high_but_incomplete_run': 3, 'judge_high_but_playability_crash': 6, 'trajectory_high_but_playability_crash': 4}
+======================================================================
